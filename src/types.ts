@@ -43,6 +43,9 @@ export const AUTO_FALLBACK_ORDER: ReviewerName[] = [
   "claude",
 ];
 
+/** Set on every reviewer subprocess so a nested review can be refused. */
+export const REVIEW_ACTIVE_ENV = "ADVERSARIAL_REVIEW_ACTIVE";
+
 /** Env var Claude Code sets in every child process (incl. MCP servers). */
 export const CLAUDE_HOST_ENV = "CLAUDECODE";
 

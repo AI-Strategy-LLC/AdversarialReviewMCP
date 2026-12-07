@@ -360,3 +360,37 @@ describe("runReview — integration (mocked subprocess)", () => {
     expect(result.writtenArtifacts).toEqual([]);
   });
 });
+
+describe("runReview — recursion guard", () => {
+  let repoDir: string;
+
+  beforeEach(async () => {
+    repoDir = await tmpRepo();
+    spawnMock.mockReset();
+    delete process.env.ADVERSARIAL_REVIEW_ACTIVE;
+    vi.spyOn(ADAPTERS.kilo, "probe").mockResolvedValue({ installed: true });
+    vi.spyOn(ADAPTERS.kilo, "authCheck").mockResolvedValue({ authenticated: true });
+  });
+
+  afterEach(async () => {
+    delete process.env.ADVERSARIAL_REVIEW_ACTIVE;
+    await rm(repoDir);
+    vi.restoreAllMocks();
+  });
+
+  const run = () =>
+    runReview({ skill: "honesty-audit", reviewer: "kilo", repo_path: repoDir, isolation: "none" });
+
+  it("marks the reviewer subprocess", async () => {
+    spawnMock.mockReturnValue(fakeChild("done\n", "", 0));
+    await run();
+    expect(spawnMock.mock.calls[0]?.[2].env.ADVERSARIAL_REVIEW_ACTIVE).toBe("1");
+  });
+
+  it("refuses a review requested from inside a review", async () => {
+    process.env.ADVERSARIAL_REVIEW_ACTIVE = "1";
+    spawnMock.mockReturnValue(fakeChild("done\n", "", 0));
+    await expect(run()).rejects.toThrow(/recursive review/);
+    expect(spawnMock).not.toHaveBeenCalled();
+  });
+});

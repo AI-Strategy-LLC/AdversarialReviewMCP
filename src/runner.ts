@@ -8,6 +8,7 @@ import {
   AUTO_FALLBACK_ORDER,
   CLAUDE_HOST_ENV,
   DEFAULT_ISOLATION,
+  REVIEW_ACTIVE_ENV,
   ISOLATION_MODES,
   REVIEWER_NAMES,
   SKILL_NAMES,
@@ -136,7 +137,7 @@ function runSubprocess(
     }
     const child = spawn(cmd, rest, {
       cwd,
-      env: { ...process.env, ...(env ?? {}) },
+      env: { ...process.env, ...(env ?? {}), [REVIEW_ACTIVE_ENV]: "1" },
       stdio: ["pipe", "pipe", "pipe"],
     });
     let stdout = "";
@@ -204,6 +205,11 @@ function countFindingsFromArtifacts(
 }
 
 export async function runReview(input: ReviewInput): Promise<ReviewResult> {
+  if (process.env[REVIEW_ACTIVE_ENV]) {
+    throw new SafetyError(
+      "refusing recursive review: this server is running inside a reviewer"
+    );
+  }
   const allowlist = await loadAllowlist();
   const repoPath = await validateRepoPath(input.repo_path, allowlist);
   const args = validateArgs(input.args);
