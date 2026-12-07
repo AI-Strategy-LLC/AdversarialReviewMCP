@@ -86,7 +86,9 @@ Reviewers are marked with `ADVERSARIAL_REVIEW_ACTIVE=1`, and this server refuses
 to start a review when it sees the marker. It also refuses a `repo_path` inside
 one of its own review worktrees, which covers harnesses whose daemon drops the
 marker (Hermes). Under Hermes, a reviewer run with `isolation: "none"`, or one
-that passes the original repo path, is not caught.
+that passes the original repo path, is not caught. The same applies to any
+reviewer CLI that does not pass its environment to MCP servers (Codex filters it
+unless `env_vars` lists the marker).
 
 ## Choosing a model
 

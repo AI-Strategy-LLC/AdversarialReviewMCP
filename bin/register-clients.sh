@@ -24,7 +24,10 @@ case "${client}" in
   opencode) opencode mcp add --global "${NAME}" -- node "${bundle}" ;;
   kilo) edit kilo "${config_home}/kilo/kilo.jsonc" ;;
   crush) edit crush "${config_home}/crush/crush.json" ;;
-  pi) edit pi "${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/mcp.json" ;;
+  pi)
+    edit pi "${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/mcp.json"
+    echo "    As a reviewer, pi also needs: pi install npm:pi-subagents"
+    ;;
   hermes) edit hermes "${HERMES_HOME:-$HOME/.hermes}/config.yaml" ;;
   goose) edit goose "${config_home}/goose/config.yaml" ;;
   *)

@@ -5,8 +5,9 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 import { applyEdits, modify, parse as parseJsonc } from "jsonc-parser";
-import { parseDocument, stringify } from "yaml";
+import { upsertYaml } from "./edit-yaml.mjs";
 
 const NAME = "adversarial-review";
 // Reviews may run up to an hour; most clients default to far less.
@@ -51,39 +52,42 @@ const CLIENTS = {
   },
 };
 
+// An existing entry belongs to the user: only repoint it at the bundle and add
+// whatever is missing.
+const LAUNCH_KEYS = ["command", "cmd", "args"];
+
+function mergeEntry(current, template) {
+  if (!current) return template;
+  const merged = { ...template, ...current };
+  for (const k of LAUNCH_KEYS) {
+    if (k in template) merged[k] = template[k];
+  }
+  if (template.env) merged.env = { ...template.env, ...current.env };
+  return merged;
+}
+
 function upsertJson(source, key, entry) {
   const text = source.trim() ? source : "{}\n";
   const errors = [];
-  parseJsonc(text, errors, { allowTrailingComma: true });
+  const parsed = parseJsonc(text, errors, { allowTrailingComma: true });
   if (errors.length > 0) throw new Error("config is not valid JSON/JSONC");
+  const current = parsed?.[key]?.[NAME];
+  const wanted = mergeEntry(current, entry);
   const formattingOptions = { insertSpaces: true, tabSize: 2 };
-  return applyEdits(text, modify(text, [key, NAME], entry, { formattingOptions }));
-}
-
-function upsertYaml(source, key, entry) {
-  const doc = parseDocument(source);
-  if (doc.errors.length > 0) throw new Error("config is not valid YAML");
-  // Re-serialising re-indents comments. A new section is appended as text, so
-  // the rest of the file stays byte for byte as it was.
-  if (!doc.has(key)) {
-    const block = stringify({ [key]: { [NAME]: entry } }, { lineWidth: 0 });
-    const gap = source && !source.endsWith("\n") ? "\n" : "";
-    return source + gap + block;
-  }
-  if (doc.getIn([key, NAME]) !== undefined) {
-    const current = doc.getIn([key, NAME]).toJSON();
-    if (JSON.stringify(current) === JSON.stringify(entry)) return source;
-  }
-  if (doc.get(key) === null) doc.set(key, doc.createNode({}));
-  doc.setIn([key, NAME], doc.createNode(entry));
-  return doc.toString({ lineWidth: 0 });
+  const set = (into, jsonPath, value) =>
+    applyEdits(into, modify(into, jsonPath, value, { formattingOptions }));
+  if (!current) return set(text, [key, NAME], wanted);
+  return Object.entries(wanted)
+    .filter(([k, v]) => !isDeepStrictEqual(current[k], v))
+    .reduce((out, [k, v]) => set(out, [key, NAME, k], v), source);
 }
 
 export function upsertServer(client, source, bundlePath) {
   const spec = CLIENTS[client];
   if (!spec) throw new Error(`unknown client: ${client}`);
-  const upsert = spec.format === "yaml" ? upsertYaml : upsertJson;
-  return upsert(source, spec.key, spec.entry(bundlePath));
+  const entry = spec.entry(bundlePath);
+  if (spec.format === "json") return upsertJson(source, spec.key, entry);
+  return upsertYaml(source, spec.key, NAME, (current) => mergeEntry(current, entry));
 }
 
 function main([client, file, bundle]) {
