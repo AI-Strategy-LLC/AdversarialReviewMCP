@@ -207,7 +207,7 @@ function countFindingsFromArtifacts(
 }
 
 export async function runReview(input: ReviewInput): Promise<ReviewResult> {
-  if (process.env[REVIEW_ACTIVE_ENV]) {
+  if (process.env[REVIEW_ACTIVE_ENV] === "1") {
     throw new SafetyError(
       "refusing recursive review: this server is running inside a reviewer"
     );

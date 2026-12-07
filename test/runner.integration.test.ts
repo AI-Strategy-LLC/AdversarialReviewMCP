@@ -438,3 +438,20 @@ describe("runReview — artifact-required reviewers", () => {
     expect((await run(`${begin}\n# report\n${end}\n`)).failed).toBeUndefined();
   });
 });
+
+describe("runReview — recursion marker value", () => {
+  it("ignores an unexpanded placeholder forwarded by a client config", async () => {
+    process.env.ADVERSARIAL_REVIEW_ACTIVE = "${ADVERSARIAL_REVIEW_ACTIVE}";
+    const repo = await tmpRepo();
+    vi.spyOn(ADAPTERS.kilo, "probe").mockResolvedValue({ installed: true });
+    vi.spyOn(ADAPTERS.kilo, "authCheck").mockResolvedValue({ authenticated: true });
+    spawnMock.mockReset();
+    spawnMock.mockImplementation(() => fakeChild("done\n", "", 0));
+    await expect(
+      runReview({ skill: "honesty-audit", reviewer: "kilo", repo_path: repo, isolation: "none" })
+    ).resolves.toBeDefined();
+    delete process.env.ADVERSARIAL_REVIEW_ACTIVE;
+    await rm(repo);
+    vi.restoreAllMocks();
+  });
+});
