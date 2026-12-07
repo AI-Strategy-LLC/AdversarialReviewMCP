@@ -12,6 +12,27 @@ export interface ArtifactSpec {
   format: ArtifactFormat;
   begin: string;
   end: string;
+  /** Only match markers that sit alone on their line. */
+  wholeLine?: boolean;
+}
+
+export function wholeLineSpec(spec: ArtifactSpec): ArtifactSpec {
+  return { ...spec, wholeLine: true };
+}
+
+function findMarker(
+  text: string,
+  marker: string,
+  from: number,
+  wholeLine: boolean | undefined
+): number {
+  for (let i = text.indexOf(marker, from); i !== -1; i = text.indexOf(marker, i + 1)) {
+    if (!wholeLine) return i;
+    const before = text.slice(text.lastIndexOf("\n", i) + 1, i);
+    const rest = text.slice(i + marker.length).split("\n", 1)[0] ?? "";
+    if (!before.trim() && !rest.trim()) return i;
+  }
+  return -1;
 }
 
 export interface CapturedArtifact {
@@ -143,7 +164,7 @@ export function extractArtifacts(
 ): CapturedArtifact[] {
   return specs.map((spec) => {
     const canonicalPath = expandPathDate(spec.canonicalPath);
-    const beginIdx = stdout.indexOf(spec.begin);
+    const beginIdx = findMarker(stdout, spec.begin, 0, spec.wholeLine);
     if (beginIdx === -1) {
       return {
         id: spec.id,
@@ -156,7 +177,7 @@ export function extractArtifacts(
       };
     }
     const contentStart = beginIdx + spec.begin.length;
-    const endIdx = stdout.indexOf(spec.end, contentStart);
+    const endIdx = findMarker(stdout, spec.end, contentStart, spec.wholeLine);
     if (endIdx === -1) {
       return {
         id: spec.id,

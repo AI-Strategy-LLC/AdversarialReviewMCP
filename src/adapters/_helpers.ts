@@ -109,3 +109,10 @@ export function parseModelListing(output: string): string[] {
   }
   return out;
 }
+
+/** `provider/model` -> parts, splitting on the first slash only. */
+export function splitModel(model: string): { provider?: string; model: string } {
+  const slash = model.indexOf("/");
+  if (slash < 1) return { model };
+  return { provider: model.slice(0, slash), model: model.slice(slash + 1) };
+}

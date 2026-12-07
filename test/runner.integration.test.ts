@@ -394,3 +394,47 @@ describe("runReview — recursion guard", () => {
     expect(spawnMock).not.toHaveBeenCalled();
   });
 });
+
+describe("runReview — artifact-required reviewers", () => {
+  let repoDir: string;
+  const begin = "<<<ARTIFACT:honesty-audit:report BEGIN>>>";
+  const end = "<<<ARTIFACT:honesty-audit:report END>>>";
+
+  beforeEach(async () => {
+    repoDir = await tmpRepo();
+    spawnMock.mockReset();
+    vi.spyOn(ADAPTERS.kilo, "probe").mockResolvedValue({ installed: true });
+    vi.spyOn(ADAPTERS.kilo, "authCheck").mockResolvedValue({ authenticated: true });
+    ADAPTERS.kilo.requiresArtifact = true;
+  });
+
+  afterEach(async () => {
+    delete ADAPTERS.kilo.requiresArtifact;
+    await rm(repoDir);
+    vi.restoreAllMocks();
+  });
+
+  async function run(stdout: string) {
+    spawnMock.mockImplementation(() => fakeChild(stdout, "", 0));
+    return runReview({ skill: "honesty-audit", reviewer: "kilo", repo_path: repoDir, isolation: "none" });
+  }
+
+  it("fails an exit-0 run with no report", async () => {
+    expect((await run("all good\n")).failed).toBe(true);
+  });
+
+  it("fails a run whose report is blank", async () => {
+    expect((await run(`${begin}\n   \n${end}\n`)).failed).toBe(true);
+  });
+
+  it("fails and writes nothing when the contract is merely echoed", async () => {
+    const { renderArtifactContract } = await import("../src/artifacts.js");
+    const result = await run(renderArtifactContract("honesty-audit"));
+    expect(result.failed).toBe(true);
+    expect(result.writtenArtifacts).toEqual([]);
+  });
+
+  it("accepts a real report", async () => {
+    expect((await run(`${begin}\n# report\n${end}\n`)).failed).toBeUndefined();
+  });
+});

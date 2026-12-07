@@ -40,6 +40,7 @@ import {
   extractArtifacts,
   renderArtifactContract,
   validateArtifactFormat,
+  wholeLineSpec,
   writeArtifacts,
   writeRunCopies,
   type CapturedArtifact,
@@ -313,7 +314,10 @@ export async function runReview(input: ReviewInput): Promise<ReviewResult> {
     // the developer's real repo (repoPath) — never the throwaway worktree,
     // which is removed in `finally`.
     const specs = CANONICAL_ARTIFACTS[input.skill];
-    const captured = extractArtifacts(spawned.stdout, specs);
+    const captured = extractArtifacts(
+      spawned.stdout,
+      adapter.requiresArtifact ? specs.map(wholeLineSpec) : specs
+    );
     const artifactWarnings: string[] = [];
     for (const a of captured) {
       if (!a.delimiterFound) {
@@ -367,7 +371,11 @@ export async function runReview(input: ReviewInput): Promise<ReviewResult> {
       .filter((s) => s && s.length > 0)
       .join("\n");
 
+    const failed =
+      adapter.requiresArtifact && !captured[0]?.content.trim() ? true : undefined;
+
     return {
+      failed,
       provider: reviewer,
       model: parsed.modelUsed ?? model ?? "(default)",
       exitCode: spawned.timedOut ? 124 : spawned.exitCode,

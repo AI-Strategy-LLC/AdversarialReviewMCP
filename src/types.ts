@@ -112,6 +112,8 @@ export interface Adapter {
    * notes so the distinction is visible at the tool surface.
    */
   verifiesAuth: boolean;
+  /** A run that emits no non-blank primary artifact is a failure. */
+  requiresArtifact?: boolean;
 
   probe(): Promise<ProbeResult>;
   authCheck(): Promise<AuthState>;
@@ -151,6 +153,7 @@ export interface ReviewResult {
   reviewedRef?: string;
   reviewedSha?: string;
   worktreePath?: string;
+  failed?: boolean;
 }
 
 export const CANONICAL_REPORT_PATH: Record<SkillName, string> = {
