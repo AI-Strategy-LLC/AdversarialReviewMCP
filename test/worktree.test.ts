@@ -13,6 +13,7 @@ import {
   assertGitRepo,
   copyReportBack,
   createWorktree,
+  isReviewWorktree,
   removeWorktree,
   resolveRef,
   validateRef,
@@ -171,5 +172,22 @@ describe("assertContained — sanity", () => {
     } finally {
       await removeWorktree(handle);
     }
+  });
+});
+
+describe("isReviewWorktree", () => {
+  it("recognises a worktree this server created, and paths inside it", async () => {
+    const handle = await createWorktree(tmpRepo, undefined);
+    try {
+      expect(isReviewWorktree(handle.path)).toBe(true);
+      expect(isReviewWorktree(path.join(handle.path, "src"))).toBe(true);
+    } finally {
+      await removeWorktree(handle);
+    }
+  });
+
+  it("does not match ordinary repos with similar names", () => {
+    expect(isReviewWorktree("/code/adversarial-review-mcp")).toBe(false);
+    expect(isReviewWorktree("/code/AdversarialReviewMCP")).toBe(false);
   });
 });

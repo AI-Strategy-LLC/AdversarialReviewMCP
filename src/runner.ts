@@ -29,6 +29,7 @@ import {
   assertCleanRepo,
   assertGitRepo,
   createWorktree,
+  isReviewWorktree,
   removeWorktree,
   resolveRef,
   validateRef,
@@ -214,6 +215,11 @@ export async function runReview(input: ReviewInput): Promise<ReviewResult> {
   }
   const allowlist = await loadAllowlist();
   const repoPath = await validateRepoPath(input.repo_path, allowlist);
+  if (isReviewWorktree(repoPath)) {
+    throw new SafetyError(
+      "refusing recursive review: repo_path is a review worktree"
+    );
+  }
   const args = validateArgs(input.args);
   const model = validateModel(input.model);
   const ref = validateRef(input.ref);

@@ -455,3 +455,18 @@ describe("runReview — recursion marker value", () => {
     vi.restoreAllMocks();
   });
 });
+
+describe("runReview — review worktree guard", () => {
+  it("refuses to review a review worktree even without the marker", async () => {
+    delete process.env.ADVERSARIAL_REVIEW_ACTIVE;
+    const root = await tmpRepo();
+    const nested = path.join(root, "adversarial-review-0123456789ab-0123abcd");
+    await fs.mkdir(nested);
+    spawnMock.mockReset();
+    await expect(
+      runReview({ skill: "honesty-audit", reviewer: "kilo", repo_path: nested, isolation: "none" })
+    ).rejects.toThrow(/recursive review/);
+    expect(spawnMock).not.toHaveBeenCalled();
+    await rm(root);
+  });
+});

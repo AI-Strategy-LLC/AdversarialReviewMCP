@@ -83,7 +83,10 @@ run keeps a copy of each artifact beside the canonical one, named
 so pass `ref: "HEAD"` on later runs.
 
 Reviewers are marked with `ADVERSARIAL_REVIEW_ACTIVE=1`, and this server refuses
-to start a review when it sees the marker.
+to start a review when it sees the marker. It also refuses a `repo_path` inside
+one of its own review worktrees, which covers harnesses whose daemon drops the
+marker (Hermes). Under Hermes, a reviewer run with `isolation: "none"`, or one
+that passes the original repo path, is not caught.
 
 ## Choosing a model
 
