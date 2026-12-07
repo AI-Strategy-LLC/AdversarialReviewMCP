@@ -96,6 +96,14 @@ export function validateRef(ref: string | undefined): string | undefined {
   return ref;
 }
 
+// Matches the directory name createWorktree() generates. Deliberately ignores
+// the parent directory: a harness daemon may run us with a different TMPDIR.
+const REVIEW_WORKTREE_RE = /^adversarial-review-[0-9a-f]{12}-[0-9a-f]{8}$/;
+
+export function isReviewWorktree(repoPath: string): boolean {
+  return repoPath.split(path.sep).some((s) => REVIEW_WORKTREE_RE.test(s));
+}
+
 export async function createWorktree(
   repoPath: string,
   ref: string | undefined

@@ -8,6 +8,7 @@ import {
   AUTO_FALLBACK_ORDER,
   CLAUDE_HOST_ENV,
   DEFAULT_ISOLATION,
+  REVIEW_ACTIVE_ENV,
   ISOLATION_MODES,
   REVIEWER_NAMES,
   SKILL_NAMES,
@@ -28,6 +29,7 @@ import {
   assertCleanRepo,
   assertGitRepo,
   createWorktree,
+  isReviewWorktree,
   removeWorktree,
   resolveRef,
   validateRef,
@@ -39,7 +41,9 @@ import {
   extractArtifacts,
   renderArtifactContract,
   validateArtifactFormat,
+  wholeLineSpec,
   writeArtifacts,
+  writeRunCopies,
   type CapturedArtifact,
 } from "./artifacts.js";
 
@@ -102,7 +106,7 @@ async function selectReviewer(
     return candidate;
   }
   throw new SafetyError(
-    "No reviewer CLI is both installed and authenticated. Install at least one of: codex, agy (Antigravity), copilot, crush, opencode, kilo."
+    "No reviewer CLI is both installed and authenticated. Install at least one of: codex, agy (Antigravity), copilot, crush, opencode, kilo, pi, hermes, goose."
   );
 }
 
@@ -136,7 +140,7 @@ function runSubprocess(
     }
     const child = spawn(cmd, rest, {
       cwd,
-      env: { ...process.env, ...(env ?? {}) },
+      env: { ...process.env, ...(env ?? {}), [REVIEW_ACTIVE_ENV]: "1" },
       stdio: ["pipe", "pipe", "pipe"],
     });
     let stdout = "";
@@ -204,8 +208,18 @@ function countFindingsFromArtifacts(
 }
 
 export async function runReview(input: ReviewInput): Promise<ReviewResult> {
+  if (process.env[REVIEW_ACTIVE_ENV] === "1") {
+    throw new SafetyError(
+      "refusing recursive review: this server is running inside a reviewer"
+    );
+  }
   const allowlist = await loadAllowlist();
   const repoPath = await validateRepoPath(input.repo_path, allowlist);
+  if (isReviewWorktree(repoPath)) {
+    throw new SafetyError(
+      "refusing recursive review: repo_path is a review worktree"
+    );
+  }
   const args = validateArgs(input.args);
   const model = validateModel(input.model);
   const ref = validateRef(input.ref);
@@ -306,7 +320,10 @@ export async function runReview(input: ReviewInput): Promise<ReviewResult> {
     // the developer's real repo (repoPath) — never the throwaway worktree,
     // which is removed in `finally`.
     const specs = CANONICAL_ARTIFACTS[input.skill];
-    const captured = extractArtifacts(spawned.stdout, specs);
+    const captured = extractArtifacts(
+      spawned.stdout,
+      adapter.requiresArtifact ? specs.map(wholeLineSpec) : specs
+    );
     const artifactWarnings: string[] = [];
     for (const a of captured) {
       if (!a.delimiterFound) {
@@ -322,6 +339,14 @@ export async function runReview(input: ReviewInput): Promise<ReviewResult> {
     let writtenArtifacts: string[] = [];
     try {
       writtenArtifacts = await writeArtifacts(repoPath, captured);
+      writtenArtifacts.push(
+        ...(await writeRunCopies(
+          repoPath,
+          captured,
+          reviewer,
+          parsed.modelUsed ?? model ?? "(default)"
+        ))
+      );
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       artifactWarnings.push(`failed to write artifacts: ${msg}`);
@@ -352,7 +377,11 @@ export async function runReview(input: ReviewInput): Promise<ReviewResult> {
       .filter((s) => s && s.length > 0)
       .join("\n");
 
+    const failed =
+      adapter.requiresArtifact && !captured[0]?.content.trim() ? true : undefined;
+
     return {
+      failed,
       provider: reviewer,
       model: parsed.modelUsed ?? model ?? "(default)",
       exitCode: spawned.timedOut ? 124 : spawned.exitCode,

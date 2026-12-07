@@ -72,6 +72,9 @@ function formatReviewResult(result: Awaited<ReturnType<typeof runReview>>): stri
     lines.push(`worktree_path: ${result.worktreePath} (removed after run)`);
   }
   lines.push(`exit_code: ${result.exitCode}`);
+  if (result.failed) {
+    lines.push("status: FAILED — the reviewer produced no report");
+  }
   lines.push(`duration_s: ${result.durationS.toFixed(2)}`);
   if (result.reportPath) {
     lines.push(`report_path: ${result.reportPath}`);
@@ -98,6 +101,24 @@ function formatReviewResult(result: Awaited<ReturnType<typeof runReview>>): stri
   return lines.join("\n");
 }
 
+async function handleReview(input: unknown) {
+  try {
+    const result = await runReview(ReviewInputSchema.parse(input));
+    return {
+      isError: result.failed,
+      content: [{ type: "text" as const, text: formatReviewResult(result) }],
+      structuredContent: result as unknown as Record<string, unknown>,
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    const prefix = err instanceof SafetyError ? "SafetyError" : "Error";
+    return {
+      isError: true,
+      content: [{ type: "text" as const, text: `${prefix}: ${message}` }],
+    };
+  }
+}
+
 async function main(): Promise<void> {
   // One-time startup posture check: warn if no allowlist is configured.
   const allowlist = await loadAllowlist();
@@ -120,7 +141,7 @@ async function main(): Promise<void> {
     {
       title: "List reviewer CLIs",
       description:
-        "Probe each external CLI (codex, antigravity, opencode, crush, kilo, glm, copilot, claude) for installation, version, and ambient authentication. Returns one entry per reviewer.",
+        "Probe each external CLI (codex, antigravity, opencode, crush, kilo, glm, copilot, claude, pi, hermes, goose) for installation, version, and ambient authentication. Returns one entry per reviewer.",
       inputSchema: {},
     },
     async () => {
@@ -172,7 +193,7 @@ async function main(): Promise<void> {
       "Which review skill to run on the reviewer side. Must already be installed in the chosen CLI via `bash install.sh --for <cli>`."
     ),
     reviewer: reviewerEnum.describe(
-      "Which CLI runs the review. 'auto' picks the first installed + authenticated CLI in order: codex, antigravity, copilot, crush, opencode, kilo, glm, claude — and never picks 'claude' when the host is Claude Code."
+      "Which CLI runs the review. 'auto' picks the first installed + authenticated CLI in order: codex, antigravity, copilot, crush, opencode, kilo, glm, pi, hermes, goose, claude — and never picks 'claude' when the host is Claude Code."
     ),
     repo_path: z
       .string()
@@ -185,7 +206,7 @@ async function main(): Promise<void> {
       .string()
       .optional()
       .describe(
-        "Optional model override for CLIs that accept one. Call list_models(reviewer) to see routable ids. opencode/glm take '<provider>/<model>[#variant]' (e.g. 'amazon-bedrock/us.anthropic.claude-opus-5-5', 'aivas/qwen3.6-35b-nvfp4', or '<local-id>/<model>' for the injected local OpenAI-compatible provider); antigravity takes an `agy models` id (e.g. 'gemini-4-argon-high'); copilot/codex/claude take their native model names."
+        "Optional model override for CLIs that accept one. Call list_models(reviewer) to see routable ids. opencode/glm take '<provider>/<model>[#variant]' (e.g. 'amazon-bedrock/us.anthropic.claude-opus-5-5', 'aivas/qwen3.6-35b-nvfp4', or '<local-id>/<model>' for the injected local OpenAI-compatible provider); antigravity takes an `agy models` id (e.g. 'gemini-4-argon-high'); copilot/codex/claude take their native model names; hermes/goose take '<provider>/<model>'."
       ),
     timeout_s: z
       .number()
@@ -215,28 +236,7 @@ async function main(): Promise<void> {
         "Dispatch a review skill to an external CLI running a different model. Returns provider, model, exit code, the path of the report the skill wrote, and a brief summary. The report itself stays on disk; the caller reads it via the filesystem.",
       inputSchema: adversarialReviewSchema,
     },
-    async (input) => {
-      const parsed = ReviewInputSchema.parse(input);
-      try {
-        const result = await runReview(parsed);
-        return {
-          content: [{ type: "text", text: formatReviewResult(result) }],
-          structuredContent: result as unknown as Record<string, unknown>,
-        };
-      } catch (err) {
-        if (err instanceof SafetyError) {
-          return {
-            isError: true,
-            content: [{ type: "text", text: `SafetyError: ${err.message}` }],
-          };
-        }
-        const message = err instanceof Error ? err.message : String(err);
-        return {
-          isError: true,
-          content: [{ type: "text", text: `Error: ${message}` }],
-        };
-      }
-    }
+    async (input) => handleReview(input)
   );
 
   for (const skill of ALL_SKILLS) {
@@ -256,28 +256,7 @@ async function main(): Promise<void> {
           isolation: isolationEnum.optional(),
         },
       },
-      async (input) => {
-        const parsed = ReviewInputSchema.parse({ ...input, skill });
-        try {
-          const result = await runReview(parsed);
-          return {
-            content: [{ type: "text", text: formatReviewResult(result) }],
-            structuredContent: result as unknown as Record<string, unknown>,
-          };
-        } catch (err) {
-          if (err instanceof SafetyError) {
-            return {
-              isError: true,
-              content: [{ type: "text", text: `SafetyError: ${err.message}` }],
-            };
-          }
-          const message = err instanceof Error ? err.message : String(err);
-          return {
-            isError: true,
-            content: [{ type: "text", text: `Error: ${message}` }],
-          };
-        }
-      }
+      async (input) => handleReview({ ...input, skill })
     );
   }
 

@@ -360,3 +360,113 @@ describe("runReview — integration (mocked subprocess)", () => {
     expect(result.writtenArtifacts).toEqual([]);
   });
 });
+
+describe("runReview — recursion guard", () => {
+  let repoDir: string;
+
+  beforeEach(async () => {
+    repoDir = await tmpRepo();
+    spawnMock.mockReset();
+    delete process.env.ADVERSARIAL_REVIEW_ACTIVE;
+    vi.spyOn(ADAPTERS.kilo, "probe").mockResolvedValue({ installed: true });
+    vi.spyOn(ADAPTERS.kilo, "authCheck").mockResolvedValue({ authenticated: true });
+  });
+
+  afterEach(async () => {
+    delete process.env.ADVERSARIAL_REVIEW_ACTIVE;
+    await rm(repoDir);
+    vi.restoreAllMocks();
+  });
+
+  const run = () =>
+    runReview({ skill: "honesty-audit", reviewer: "kilo", repo_path: repoDir, isolation: "none" });
+
+  it("marks the reviewer subprocess", async () => {
+    spawnMock.mockImplementation(() => fakeChild("done\n", "", 0));
+    await run();
+    expect(spawnMock.mock.calls[0]?.[2].env.ADVERSARIAL_REVIEW_ACTIVE).toBe("1");
+  });
+
+  it("refuses a review requested from inside a review", async () => {
+    process.env.ADVERSARIAL_REVIEW_ACTIVE = "1";
+    spawnMock.mockImplementation(() => fakeChild("done\n", "", 0));
+    await expect(run()).rejects.toThrow(/recursive review/);
+    expect(spawnMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("runReview — artifact-required reviewers", () => {
+  let repoDir: string;
+  const begin = "<<<ARTIFACT:honesty-audit:report BEGIN>>>";
+  const end = "<<<ARTIFACT:honesty-audit:report END>>>";
+
+  beforeEach(async () => {
+    repoDir = await tmpRepo();
+    spawnMock.mockReset();
+    vi.spyOn(ADAPTERS.kilo, "probe").mockResolvedValue({ installed: true });
+    vi.spyOn(ADAPTERS.kilo, "authCheck").mockResolvedValue({ authenticated: true });
+    ADAPTERS.kilo.requiresArtifact = true;
+  });
+
+  afterEach(async () => {
+    delete ADAPTERS.kilo.requiresArtifact;
+    await rm(repoDir);
+    vi.restoreAllMocks();
+  });
+
+  async function run(stdout: string) {
+    spawnMock.mockImplementation(() => fakeChild(stdout, "", 0));
+    return runReview({ skill: "honesty-audit", reviewer: "kilo", repo_path: repoDir, isolation: "none" });
+  }
+
+  it("fails an exit-0 run with no report", async () => {
+    expect((await run("all good\n")).failed).toBe(true);
+  });
+
+  it("fails a run whose report is blank", async () => {
+    expect((await run(`${begin}\n   \n${end}\n`)).failed).toBe(true);
+  });
+
+  it("fails and writes nothing when the contract is merely echoed", async () => {
+    const { renderArtifactContract } = await import("../src/artifacts.js");
+    const result = await run(renderArtifactContract("honesty-audit"));
+    expect(result.failed).toBe(true);
+    expect(result.writtenArtifacts).toEqual([]);
+  });
+
+  it("accepts a real report", async () => {
+    expect((await run(`${begin}\n# report\n${end}\n`)).failed).toBeUndefined();
+  });
+});
+
+describe("runReview — recursion marker value", () => {
+  it("ignores an unexpanded placeholder forwarded by a client config", async () => {
+    process.env.ADVERSARIAL_REVIEW_ACTIVE = "${ADVERSARIAL_REVIEW_ACTIVE}";
+    const repo = await tmpRepo();
+    vi.spyOn(ADAPTERS.kilo, "probe").mockResolvedValue({ installed: true });
+    vi.spyOn(ADAPTERS.kilo, "authCheck").mockResolvedValue({ authenticated: true });
+    spawnMock.mockReset();
+    spawnMock.mockImplementation(() => fakeChild("done\n", "", 0));
+    await expect(
+      runReview({ skill: "honesty-audit", reviewer: "kilo", repo_path: repo, isolation: "none" })
+    ).resolves.toBeDefined();
+    delete process.env.ADVERSARIAL_REVIEW_ACTIVE;
+    await rm(repo);
+    vi.restoreAllMocks();
+  });
+});
+
+describe("runReview — review worktree guard", () => {
+  it("refuses to review a review worktree even without the marker", async () => {
+    delete process.env.ADVERSARIAL_REVIEW_ACTIVE;
+    const root = await tmpRepo();
+    const nested = path.join(root, "adversarial-review-0123456789ab-0123abcd");
+    await fs.mkdir(nested);
+    spawnMock.mockReset();
+    await expect(
+      runReview({ skill: "honesty-audit", reviewer: "kilo", repo_path: nested, isolation: "none" })
+    ).rejects.toThrow(/recursive review/);
+    expect(spawnMock).not.toHaveBeenCalled();
+    await rm(root);
+  });
+});

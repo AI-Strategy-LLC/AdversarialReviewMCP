@@ -12,6 +12,27 @@ export interface ArtifactSpec {
   format: ArtifactFormat;
   begin: string;
   end: string;
+  /** Only match markers that sit alone on their line. */
+  wholeLine?: boolean;
+}
+
+export function wholeLineSpec(spec: ArtifactSpec): ArtifactSpec {
+  return { ...spec, wholeLine: true };
+}
+
+function findMarker(
+  text: string,
+  marker: string,
+  from: number,
+  wholeLine: boolean | undefined
+): number {
+  for (let i = text.indexOf(marker, from); i !== -1; i = text.indexOf(marker, i + 1)) {
+    if (!wholeLine) return i;
+    const before = text.slice(text.lastIndexOf("\n", i) + 1, i);
+    const rest = text.slice(i + marker.length).split("\n", 1)[0] ?? "";
+    if (!before.trim() && !rest.trim()) return i;
+  }
+  return -1;
 }
 
 export interface CapturedArtifact {
@@ -143,7 +164,7 @@ export function extractArtifacts(
 ): CapturedArtifact[] {
   return specs.map((spec) => {
     const canonicalPath = expandPathDate(spec.canonicalPath);
-    const beginIdx = stdout.indexOf(spec.begin);
+    const beginIdx = findMarker(stdout, spec.begin, 0, spec.wholeLine);
     if (beginIdx === -1) {
       return {
         id: spec.id,
@@ -156,7 +177,7 @@ export function extractArtifacts(
       };
     }
     const contentStart = beginIdx + spec.begin.length;
-    const endIdx = stdout.indexOf(spec.end, contentStart);
+    const endIdx = findMarker(stdout, spec.end, contentStart, spec.wholeLine);
     if (endIdx === -1) {
       return {
         id: spec.id,
@@ -205,6 +226,41 @@ export async function writeArtifacts(
     written.push(safe);
   }
   return written;
+}
+
+/** `REPORT.md` -> `REPORT.<reviewer>.<model>.<timestamp>.md`. */
+export function runCopyPath(
+  canonicalPath: string,
+  reviewer: string,
+  model: string,
+  now: Date
+): string {
+  const safeModel = model
+    .replace(/[^A-Za-z0-9._-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  const stamp = now.toISOString().replace(/[-:.]/g, "");
+  const { dir, name, ext } = path.posix.parse(canonicalPath);
+  return path.posix.join(dir, `${name}.${reviewer}.${safeModel}.${stamp}${ext}`);
+}
+
+/**
+ * Keep a per-run copy of each captured artifact, so that a later run (another
+ * harness or model) does not erase this one when it rewrites the canonical path.
+ */
+export async function writeRunCopies(
+  repoPath: string,
+  artifacts: CapturedArtifact[],
+  reviewer: string,
+  model: string,
+  now: Date = new Date()
+): Promise<string[]> {
+  return writeArtifacts(
+    repoPath,
+    artifacts.map((a) => ({
+      ...a,
+      canonicalPath: runCopyPath(a.canonicalPath, reviewer, model, now),
+    }))
+  );
 }
 
 /**

@@ -50,3 +50,11 @@ describe("defaultParseOutput", () => {
     expect(out.summary).not.toContain("line 0");
   });
 });
+
+describe("splitModel", () => {
+  it("splits on the first slash only", async () => {
+    const { splitModel } = await import("../../src/adapters/_helpers.js");
+    expect(splitModel("openrouter/anthropic/x")).toEqual({ provider: "openrouter", model: "anthropic/x" });
+    expect(splitModel("gemma4")).toEqual({ model: "gemma4" });
+  });
+});

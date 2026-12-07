@@ -379,3 +379,37 @@ describe("claude adapter — print mode for non-Claude hosts", () => {
     expect(cmd.argv[cmd.argv.indexOf("--model") + 1]).toBe("opus");
   });
 });
+
+describe("hermes adapter — quiet chat with prompt via -q", () => {
+  const base = { skill: "honesty-audit" as const, repoPath: REPO, prompt: PROMPT };
+
+  it("splits provider/model", () => {
+    expect(ADAPTERS.hermes.buildCommand({ ...base, model: "p/m" }).argv).toEqual(
+      ["chat", "-Q", "--yolo", "--source", "tool", "--provider", "p", "-m", "m", "-q", PROMPT]
+    );
+  });
+
+  it("omits model flags without a model", () => {
+    expect(ADAPTERS.hermes.buildCommand(base).argv).toEqual(
+      ["chat", "-Q", "--yolo", "--source", "tool", "-q", PROMPT]
+    );
+  });
+});
+
+describe("goose adapter — run with auto approval", () => {
+  const base = { skill: "honesty-audit" as const, repoPath: REPO, prompt: PROMPT };
+
+  it("splits provider/model and sets GOOSE_MODE", () => {
+    const cmd = ADAPTERS.goose.buildCommand({ ...base, model: "p/m" });
+    expect(cmd.argv).toEqual(
+      ["run", "--no-session", "-q", "--provider", "p", "--model", "m", "-t", PROMPT]
+    );
+    expect(cmd.env).toEqual({ GOOSE_MODE: "auto" });
+  });
+
+  it("omits model flags without a model", () => {
+    expect(ADAPTERS.goose.buildCommand(base).argv).toEqual(
+      ["run", "--no-session", "-q", "-t", PROMPT]
+    );
+  });
+});

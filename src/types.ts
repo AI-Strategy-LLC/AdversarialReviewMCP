@@ -18,6 +18,9 @@ export const REVIEWER_NAMES = [
   "glm",
   "copilot",
   "claude",
+  "pi",
+  "hermes",
+  "goose",
 ] as const;
 
 export type ReviewerName = (typeof REVIEWER_NAMES)[number];
@@ -40,8 +43,14 @@ export const AUTO_FALLBACK_ORDER: ReviewerName[] = [
   "opencode",
   "kilo",
   "glm",
+  "pi",
+  "hermes",
+  "goose",
   "claude",
 ];
+
+/** Set on every reviewer subprocess so a nested review can be refused. */
+export const REVIEW_ACTIVE_ENV = "ADVERSARIAL_REVIEW_ACTIVE";
 
 /** Env var Claude Code sets in every child process (incl. MCP servers). */
 export const CLAUDE_HOST_ENV = "CLAUDECODE";
@@ -109,6 +118,8 @@ export interface Adapter {
    * notes so the distinction is visible at the tool surface.
    */
   verifiesAuth: boolean;
+  /** A run that emits no non-blank primary artifact is a failure. */
+  requiresArtifact?: boolean;
 
   probe(): Promise<ProbeResult>;
   authCheck(): Promise<AuthState>;
@@ -148,6 +159,7 @@ export interface ReviewResult {
   reviewedRef?: string;
   reviewedSha?: string;
   worktreePath?: string;
+  failed?: boolean;
 }
 
 export const CANONICAL_REPORT_PATH: Record<SkillName, string> = {

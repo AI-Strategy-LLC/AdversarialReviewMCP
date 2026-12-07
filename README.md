@@ -37,6 +37,9 @@ directly.
 | glm | `opencode` | Z.AI login via `opencode auth login` | no | no | `--model zai-coding-plan/…` |
 | copilot | `copilot` | `copilot login` (keyring) or `COPILOT_GITHUB_TOKEN` / `GH_TOKEN` / `GITHUB_TOKEN` | no (`write` tool denied; shell can still write) | no | `--model` (Copilot catalog, or BYOK via `COPILOT_PROVIDER_*`) |
 | claude | `claude` | `claude auth login` (keyring), `ANTHROPIC_API_KEY`, or `CLAUDE_CODE_OAUTH_TOKEN` | no (Edit/Write denied; Bash can still write) | yes (`--no-session-persistence`) | `--model` (`fable`/`opus`/`sonnet`/`haiku` or full id) |
+| pi | `pi` | pi's own login/provider setup; needs `pi-subagents` | no (`--no-approve` blocks the reviewed repo's extensions) | yes (`--no-session`) | `--model provider/id` |
+| hermes | `hermes` | `hermes setup` (not verified) | no | no | `provider/model` |
+| goose | `goose` | `goose configure` (not verified) | no | yes (`--no-session`) | `provider/model` |
 
 **Antigravity replaced Gemini CLI.** Google stopped serving Gemini CLI for
 AI Pro/Ultra on 2026-06-18; the successor is the Antigravity CLI (`agy`).
@@ -66,9 +69,26 @@ Copilot, …). `reviewer='auto'` never picks it when the `CLAUDECODE` env var
 marks a Claude Code host; an explicit `reviewer='claude'` from a Claude host
 is allowed but defeats the purpose of adversarial review.
 
-Pi is intentionally not supported — Pi still has no built-in subagent tool
-(only community extensions) and most review skills need one. Pi users should
-run review skills directly in Pi rather than via this server.
+**`pi`, `hermes` and `goose`** run with your normal setup (memory, context
+files, extensions). Unlike the other reviewers, a run that produces no report is
+returned as an error even when the CLI exits 0. Pi needs subagents:
+`pi install npm:pi-subagents`.
+
+## Comparing harnesses
+
+Name the same model for each harness as `provider/model` (provider ids are the
+harness's own, e.g. `amazon-bedrock/…` in pi, `aws_bedrock/…` in goose). Every
+run keeps a copy of each artifact beside the canonical one, named
+`<name>.<reviewer>.<model>.<timestamp>.<ext>`. Those files leave the repo dirty,
+so pass `ref: "HEAD"` on later runs.
+
+Reviewers are marked with `ADVERSARIAL_REVIEW_ACTIVE=1`, and this server refuses
+to start a review when it sees the marker. It also refuses a `repo_path` inside
+one of its own review worktrees, which covers harnesses whose daemon drops the
+marker (Hermes). Under Hermes, a reviewer run with `isolation: "none"`, or one
+that passes the original repo path, is not caught. The same applies to any
+reviewer CLI that does not pass its environment to MCP servers (Codex filters it
+unless `env_vars` lists the marker).
 
 ## Choosing a model
 
@@ -137,6 +157,7 @@ bash install.sh --for claude     # build + register with Claude Code
 bash install.sh --for codex      # build + register with Codex
 bash install.sh --for antigravity # build + register with Antigravity CLI (agy mcp add)
 bash install.sh --for claude,codex,antigravity,copilot,cursor
+bash install.sh --for opencode,kilo,crush,pi,hermes,goose  # user-level, deployed bundle
 ```
 
 ### Self-contained local deploy

@@ -8,6 +8,8 @@
 #   bash install.sh --for codex     # build + register with Codex
 #   bash install.sh --for antigravity  # build + register with Antigravity CLI (agy mcp add)
 #   bash install.sh --for claude,codex
+#   bash install.sh --for opencode,kilo,crush,pi,hermes,goose
+#                                   # user-level, using the deployed bundle
 #
 # The server is read-only on the repo, ambient-auth (each CLI uses its own
 # session), and is intended to be invoked by Claude (or another MCP client)
@@ -51,7 +53,7 @@ sync_guidance() {
 build_server() {
   echo "==> Installing dependencies and building TypeScript"
   cd "${SCRIPT_DIR}"
-  if [[ ! -d node_modules ]]; then
+  if [[ ! -d node_modules/yaml || ! -d node_modules/jsonc-parser ]]; then
     npm install
   fi
   npm run build
@@ -153,6 +155,7 @@ print_default_summary() {
     bash install.sh --for copilot      # GitHub Copilot CLI (prints manual snippet)
     bash install.sh --for cursor       # Cursor (prints manual snippet)
     bash install.sh --for claude,codex # multiple at once
+    bash install.sh --for opencode,kilo,crush,pi,hermes,goose  # global, deployed bundle
 
 Reviewer prerequisites (per CLI you intend to use as a *reviewer*):
   - Install the matching CLI (codex / agy / opencode / crush / kilo / copilot / claude)
@@ -161,6 +164,15 @@ Reviewer prerequisites (per CLI you intend to use as a *reviewer*):
   - Sign into that CLI (ambient auth — this MCP server never sees secrets).
 
 EOF
+}
+
+DEPLOYED=""
+register_deployed() {
+  if [[ -z "${DEPLOYED}" ]]; then
+    npm run deploy:local
+    DEPLOYED="${ADVERSARIAL_REVIEW_DEPLOY_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/adversarial-review-mcp}/server.mjs"
+  fi
+  bash "${SCRIPT_DIR}/bin/register-clients.sh" "$1" "${DEPLOYED}"
 }
 
 sync_guidance
@@ -179,8 +191,9 @@ for target in "${TARGET_LIST[@]}"; do
     antigravity|agy) register_antigravity ;;
     copilot) register_copilot ;;
     cursor) register_cursor ;;
+    opencode|kilo|crush|pi|hermes|goose) register_deployed "${target}" ;;
     *)
-      echo "Unknown target: ${target} (supported: claude, codex, antigravity, copilot, cursor)" >&2
+      echo "Unknown target: ${target} (supported: claude, codex, antigravity, copilot, cursor, opencode, kilo, crush, pi, hermes, goose)" >&2
       exit 2
       ;;
   esac
