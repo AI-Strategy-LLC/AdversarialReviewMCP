@@ -105,7 +105,7 @@ async function selectReviewer(
     return candidate;
   }
   throw new SafetyError(
-    "No reviewer CLI is both installed and authenticated. Install at least one of: codex, agy (Antigravity), copilot, crush, opencode, kilo."
+    "No reviewer CLI is both installed and authenticated. Install at least one of: codex, agy (Antigravity), copilot, crush, opencode, kilo, hermes, goose."
   );
 }
 

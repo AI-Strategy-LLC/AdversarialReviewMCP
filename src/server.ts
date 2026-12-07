@@ -141,7 +141,7 @@ async function main(): Promise<void> {
     {
       title: "List reviewer CLIs",
       description:
-        "Probe each external CLI (codex, antigravity, opencode, crush, kilo, glm, copilot, claude) for installation, version, and ambient authentication. Returns one entry per reviewer.",
+        "Probe each external CLI (codex, antigravity, opencode, crush, kilo, glm, copilot, claude, hermes, goose) for installation, version, and ambient authentication. Returns one entry per reviewer.",
       inputSchema: {},
     },
     async () => {
@@ -193,7 +193,7 @@ async function main(): Promise<void> {
       "Which review skill to run on the reviewer side. Must already be installed in the chosen CLI via `bash install.sh --for <cli>`."
     ),
     reviewer: reviewerEnum.describe(
-      "Which CLI runs the review. 'auto' picks the first installed + authenticated CLI in order: codex, antigravity, copilot, crush, opencode, kilo, glm, claude — and never picks 'claude' when the host is Claude Code."
+      "Which CLI runs the review. 'auto' picks the first installed + authenticated CLI in order: codex, antigravity, copilot, crush, opencode, kilo, glm, hermes, goose, claude — and never picks 'claude' when the host is Claude Code."
     ),
     repo_path: z
       .string()
@@ -206,7 +206,7 @@ async function main(): Promise<void> {
       .string()
       .optional()
       .describe(
-        "Optional model override for CLIs that accept one. Call list_models(reviewer) to see routable ids. opencode/glm take '<provider>/<model>[#variant]' (e.g. 'amazon-bedrock/us.anthropic.claude-opus-5-5', 'aivas/qwen3.6-35b-nvfp4', or '<local-id>/<model>' for the injected local OpenAI-compatible provider); antigravity takes an `agy models` id (e.g. 'gemini-4-argon-high'); copilot/codex/claude take their native model names."
+        "Optional model override for CLIs that accept one. Call list_models(reviewer) to see routable ids. opencode/glm take '<provider>/<model>[#variant]' (e.g. 'amazon-bedrock/us.anthropic.claude-opus-5-5', 'aivas/qwen3.6-35b-nvfp4', or '<local-id>/<model>' for the injected local OpenAI-compatible provider); antigravity takes an `agy models` id (e.g. 'gemini-4-argon-high'); copilot/codex/claude take their native model names; hermes/goose take '<provider>/<model>'."
       ),
     timeout_s: z
       .number()

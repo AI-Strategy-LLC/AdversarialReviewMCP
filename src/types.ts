@@ -18,6 +18,8 @@ export const REVIEWER_NAMES = [
   "glm",
   "copilot",
   "claude",
+  "hermes",
+  "goose",
 ] as const;
 
 export type ReviewerName = (typeof REVIEWER_NAMES)[number];
@@ -40,6 +42,8 @@ export const AUTO_FALLBACK_ORDER: ReviewerName[] = [
   "opencode",
   "kilo",
   "glm",
+  "hermes",
+  "goose",
   "claude",
 ];
 
