@@ -141,7 +141,7 @@ async function main(): Promise<void> {
     {
       title: "List reviewer CLIs",
       description:
-        "Probe each external CLI (codex, antigravity, opencode, crush, kilo, glm, copilot, claude, hermes, goose) for installation, version, and ambient authentication. Returns one entry per reviewer.",
+        "Probe each external CLI (codex, antigravity, opencode, crush, kilo, glm, copilot, claude, pi, hermes, goose) for installation, version, and ambient authentication. Returns one entry per reviewer.",
       inputSchema: {},
     },
     async () => {
@@ -193,7 +193,7 @@ async function main(): Promise<void> {
       "Which review skill to run on the reviewer side. Must already be installed in the chosen CLI via `bash install.sh --for <cli>`."
     ),
     reviewer: reviewerEnum.describe(
-      "Which CLI runs the review. 'auto' picks the first installed + authenticated CLI in order: codex, antigravity, copilot, crush, opencode, kilo, glm, hermes, goose, claude — and never picks 'claude' when the host is Claude Code."
+      "Which CLI runs the review. 'auto' picks the first installed + authenticated CLI in order: codex, antigravity, copilot, crush, opencode, kilo, glm, pi, hermes, goose, claude — and never picks 'claude' when the host is Claude Code."
     ),
     repo_path: z
       .string()

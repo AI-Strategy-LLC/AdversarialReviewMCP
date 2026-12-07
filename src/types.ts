@@ -18,6 +18,7 @@ export const REVIEWER_NAMES = [
   "glm",
   "copilot",
   "claude",
+  "pi",
   "hermes",
   "goose",
 ] as const;
@@ -42,6 +43,7 @@ export const AUTO_FALLBACK_ORDER: ReviewerName[] = [
   "opencode",
   "kilo",
   "glm",
+  "pi",
   "hermes",
   "goose",
   "claude",

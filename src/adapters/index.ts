@@ -1,3 +1,4 @@
+import { piAdapter } from "./pi.js";
 import { hermesAdapter } from "./hermes.js";
 import { gooseAdapter } from "./goose.js";
 import type { Adapter, ReviewerName } from "../types.js";
@@ -19,6 +20,7 @@ export const ADAPTERS: Record<ReviewerName, Adapter> = {
   glm: glmAdapter,
   copilot: copilotAdapter,
   claude: claudeAdapter,
+  pi: piAdapter,
   hermes: hermesAdapter,
   goose: gooseAdapter,
 };
