@@ -207,6 +207,41 @@ export async function writeArtifacts(
   return written;
 }
 
+/** `REPORT.md` -> `REPORT.<reviewer>.<model>.<timestamp>.md`. */
+export function runCopyPath(
+  canonicalPath: string,
+  reviewer: string,
+  model: string,
+  now: Date
+): string {
+  const safeModel = model
+    .replace(/[^A-Za-z0-9._-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  const stamp = now.toISOString().replace(/[-:.]/g, "");
+  const { dir, name, ext } = path.posix.parse(canonicalPath);
+  return path.posix.join(dir, `${name}.${reviewer}.${safeModel}.${stamp}${ext}`);
+}
+
+/**
+ * Keep a per-run copy of each captured artifact, so that a later run (another
+ * harness or model) does not erase this one when it rewrites the canonical path.
+ */
+export async function writeRunCopies(
+  repoPath: string,
+  artifacts: CapturedArtifact[],
+  reviewer: string,
+  model: string,
+  now: Date = new Date()
+): Promise<string[]> {
+  return writeArtifacts(
+    repoPath,
+    artifacts.map((a) => ({
+      ...a,
+      canonicalPath: runCopyPath(a.canonicalPath, reviewer, model, now),
+    }))
+  );
+}
+
 /**
  * Render the "ARTIFACT EMISSION CONTRACT" block that gets substituted into
  * each prompt template's `{{ARTIFACT_CONTRACT}}` slot. Single source of truth

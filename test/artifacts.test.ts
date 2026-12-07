@@ -9,6 +9,8 @@ import {
   renderArtifactContract,
   validateArtifactFormat,
   writeArtifacts,
+  runCopyPath,
+  writeRunCopies,
   type ArtifactSpec,
 } from "../src/artifacts.js";
 import { SafetyError } from "../src/safety.js";
@@ -236,5 +238,32 @@ describe("renderArtifactContract", () => {
       expect(out).toContain("ARTIFACT EMISSION CONTRACT");
       expect(out.length).toBeGreaterThan(100);
     }
+  });
+});
+
+describe("run copies", () => {
+  const now = new Date("2026-12-07T14:05:09.123Z");
+
+  it("names the copy after reviewer, sanitised model and time", () => {
+    expect(runCopyPath("docs/x/REPORT.md", "pi", "aivas/q:3#max", now)).toBe(
+      "docs/x/REPORT.pi.aivas-q-3-max.20261207T140509123Z.md"
+    );
+    expect(runCopyPath("CHANGES.md", "goose", "(default)", now)).toBe(
+      "CHANGES.goose.default.20261207T140509123Z.md"
+    );
+  });
+
+  it("writes one copy per captured artifact and skips missing ones", async () => {
+    const repo = await fs.mkdtemp(path.join(os.tmpdir(), "advrev-copy-test-"));
+    const captured = extractArtifacts(
+      `${SPEC_REPORT.begin}\n# hello\n${SPEC_REPORT.end}`,
+      [SPEC_REPORT, SPEC_FINDINGS]
+    );
+    const written = await writeRunCopies(repo, captured, "pi", "m", now);
+    expect(written).toEqual([
+      path.join(repo, "docs/test/REPORT.pi.m.20261207T140509123Z.md"),
+    ]);
+    expect(await fs.readFile(written[0]!, "utf8")).toBe("# hello");
+    await fs.rm(repo, { recursive: true, force: true });
   });
 });

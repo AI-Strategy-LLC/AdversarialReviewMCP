@@ -41,6 +41,7 @@ import {
   renderArtifactContract,
   validateArtifactFormat,
   writeArtifacts,
+  writeRunCopies,
   type CapturedArtifact,
 } from "./artifacts.js";
 
@@ -328,6 +329,14 @@ export async function runReview(input: ReviewInput): Promise<ReviewResult> {
     let writtenArtifacts: string[] = [];
     try {
       writtenArtifacts = await writeArtifacts(repoPath, captured);
+      writtenArtifacts.push(
+        ...(await writeRunCopies(
+          repoPath,
+          captured,
+          reviewer,
+          parsed.modelUsed ?? model ?? "(default)"
+        ))
+      );
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       artifactWarnings.push(`failed to write artifacts: ${msg}`);
