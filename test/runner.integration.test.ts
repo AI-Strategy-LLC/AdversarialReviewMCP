@@ -382,14 +382,14 @@ describe("runReview — recursion guard", () => {
     runReview({ skill: "honesty-audit", reviewer: "kilo", repo_path: repoDir, isolation: "none" });
 
   it("marks the reviewer subprocess", async () => {
-    spawnMock.mockReturnValue(fakeChild("done\n", "", 0));
+    spawnMock.mockImplementation(() => fakeChild("done\n", "", 0));
     await run();
     expect(spawnMock.mock.calls[0]?.[2].env.ADVERSARIAL_REVIEW_ACTIVE).toBe("1");
   });
 
   it("refuses a review requested from inside a review", async () => {
     process.env.ADVERSARIAL_REVIEW_ACTIVE = "1";
-    spawnMock.mockReturnValue(fakeChild("done\n", "", 0));
+    spawnMock.mockImplementation(() => fakeChild("done\n", "", 0));
     await expect(run()).rejects.toThrow(/recursive review/);
     expect(spawnMock).not.toHaveBeenCalled();
   });
