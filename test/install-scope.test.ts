@@ -95,6 +95,13 @@ describe("install.sh --scope", () => {
     expect(readFileSync(join(root, ".codex/config.toml"), "utf8")).toContain(NAME);
   });
 
+  it("warns when there is no --for at all", () => {
+    const { status, stderr, calls } = install(["--scope", "user"]);
+    expect(status).toBe(0);
+    expect(stderr).toContain("--scope only applies to Claude Code");
+    expect(calls).toEqual([]);
+  });
+
   it("prints manual instructions that match the scope when claude is missing", () => {
     rmSync(join(stubs, "claude"));
     expect(install(["--for", "claude"]).stdout).toContain(`claude mcp add -s local ${NAME}`);

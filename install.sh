@@ -210,15 +210,16 @@ register_deployed() {
 sync_guidance
 build_server
 
+if [[ "${SCOPE}" != "local" && ",${TARGETS}," != *,claude,* && ",${TARGETS}," != *,claude-code,* ]]; then
+  echo "Warning: --scope only applies to Claude Code (--for claude); ignored" >&2
+fi
+
 if [[ -z "${TARGETS}" ]]; then
   print_default_summary
   exit 0
 fi
 
 IFS=',' read -ra TARGET_LIST <<< "${TARGETS}"
-if [[ "${SCOPE}" != "local" && ",${TARGETS}," != *,claude,* && ",${TARGETS}," != *,claude-code,* ]]; then
-  echo "Warning: --scope only applies to Claude Code; ignored for ${TARGETS}" >&2
-fi
 for target in "${TARGET_LIST[@]}"; do
   case "${target}" in
     claude|claude-code) register_claude_code ;;
