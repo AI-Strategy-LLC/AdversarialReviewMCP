@@ -5,6 +5,8 @@
 # Usage:
 #   bash install.sh                 # build only, print setup snippets
 #   bash install.sh --for claude    # build + register with Claude Code
+#   bash install.sh --for claude --scope user
+#                                   # Claude Code scope: local (default) | user
 #   bash install.sh --for codex     # build + register with Codex
 #   bash install.sh --for antigravity  # build + register with Antigravity CLI (agy mcp add)
 #   bash install.sh --for claude,codex
@@ -21,11 +23,17 @@ SERVER_NAME="adversarial-review"
 SERVER_ENTRY="${SCRIPT_DIR}/dist/server.js"
 
 TARGETS=""
+SCOPE="local"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --for)
       TARGETS="$2"
       shift 2
+      ;;
+    --scope)
+      SCOPE="${2:-}"
+      shift
+      [[ $# -gt 0 ]] && shift
       ;;
     --help|-h)
       grep '^#' "$0" | sed 's/^# \{0,1\}//' | head -n 20
@@ -37,6 +45,14 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+
+case "${SCOPE}" in
+  local|user) ;;
+  *)
+    echo "Invalid --scope '${SCOPE}' (expected local|user)" >&2
+    exit 2
+    ;;
+esac
 
 sync_guidance() {
   # Pull the architectural-guidance docs into src/guidance/ if a canonical
@@ -70,15 +86,30 @@ register_claude_code() {
     print_claude_manual
     return
   fi
-  if claude mcp list 2>/dev/null | grep -q "^${SERVER_NAME}\b"; then
-    echo "    ${SERVER_NAME} already registered; removing and re-adding"
-    claude mcp remove "${SERVER_NAME}" >/dev/null 2>&1 || true
+  # A local entry overrides a user one, so --scope user clears both.
+  local scopes="${SCOPE}" scope
+  if [[ "${SCOPE}" == "user" ]]; then
+    scopes="user local"
   fi
-  claude mcp add "${SERVER_NAME}" -- node "${SERVER_ENTRY}"
+  for scope in ${scopes}; do
+    if claude mcp remove -s "${scope}" "${SERVER_NAME}" >/dev/null 2>&1; then
+      echo "    Removed existing ${scope}-scope registration"
+    fi
+  done
+  claude mcp add -s "${SCOPE}" "${SERVER_NAME}" -- node "${SERVER_ENTRY}"
   echo "    Registered. Verify with: claude mcp list"
 }
 
 print_claude_manual() {
+  # A top-level "mcpServers" entry is user scope; local scope needs the CLI.
+  if [[ "${SCOPE}" == "local" ]]; then
+    cat <<EOF
+    Once the claude CLI is available, run from ${SCRIPT_DIR}:
+
+      claude mcp add -s local ${SERVER_NAME} -- node "${SERVER_ENTRY}"
+EOF
+    return
+  fi
   cat <<EOF
     Add this entry to ~/.claude.json under "mcpServers":
 
@@ -150,6 +181,7 @@ print_default_summary() {
 ==> Build complete. To wire the server into an MCP client, run one of:
 
     bash install.sh --for claude       # Claude Code (uses 'claude mcp add')
+    bash install.sh --for claude --scope user  # ...for all your projects
     bash install.sh --for codex        # Codex (~/.codex/config.toml)
     bash install.sh --for antigravity  # Antigravity CLI (uses 'agy mcp add')
     bash install.sh --for copilot      # GitHub Copilot CLI (prints manual snippet)
@@ -184,6 +216,9 @@ if [[ -z "${TARGETS}" ]]; then
 fi
 
 IFS=',' read -ra TARGET_LIST <<< "${TARGETS}"
+if [[ "${SCOPE}" != "local" && ",${TARGETS}," != *,claude,* && ",${TARGETS}," != *,claude-code,* ]]; then
+  echo "Warning: --scope only applies to Claude Code; ignored for ${TARGETS}" >&2
+fi
 for target in "${TARGET_LIST[@]}"; do
   case "${target}" in
     claude|claude-code) register_claude_code ;;

@@ -154,11 +154,18 @@ git clone https://github.com/AI-Strategy-LLC/AdversarialReviewMCP
 cd AdversarialReviewMCP
 bash install.sh                  # build only, print client-wiring snippets
 bash install.sh --for claude     # build + register with Claude Code
+bash install.sh --for claude --scope user  # ...at user scope (default: local)
 bash install.sh --for codex      # build + register with Codex
 bash install.sh --for antigravity # build + register with Antigravity CLI (agy mcp add)
 bash install.sh --for claude,codex,antigravity,copilot,cursor
 bash install.sh --for opencode,kilo,crush,pi,hermes,goose  # user-level, deployed bundle
 ```
+
+`--scope` applies to Claude Code only. `local` (default) makes the server
+available to you in this checkout's project; `user` makes it available in all
+your projects, and removes this checkout's `local` entry, which would
+otherwise override it. Either way it runs this checkout's `dist/server.js`,
+so moving or breaking the checkout breaks it wherever it is registered.
 
 ### Self-contained local deploy
 
